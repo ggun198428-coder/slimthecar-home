@@ -394,6 +394,8 @@
   .tile .v{font-size:12.5px; color:var(--text-dim); text-align:center; line-height:1.45;} .tile .v b{color:var(--text); font-weight:600;} .tile .v .sub{display:inline-block; margin-top:4px; font-size:11.5px; color:var(--accent); font-weight:600;}
   .tile .na{font-size:12.5px; color:var(--text-dimmer); text-align:center; padding:22px 0;}
   @media (max-width:980px){ .tiles{grid-template-columns:repeat(3,1fr);} } @media (max-width:560px){ .tiles{grid-template-columns:repeat(2,1fr);} }
+  .tiles.six{grid-template-columns:repeat(6,1fr);} @media (max-width:1180px){ .tiles.six{grid-template-columns:repeat(3,1fr);} } @media (max-width:560px){ .tiles.six{grid-template-columns:repeat(2,1fr);} }
+  #dPay{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 18px center; padding-right:46px; cursor:pointer;}
 
   .two-col{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;}
   @media (max-width:760px){ .two-col{grid-template-columns:1fr;} }
@@ -735,6 +737,7 @@ body{background:#F4F7FA;}
     <div class="glass settings reveal" id="settings">
       <h3>알림 설정</h3>
       <div class="sw"><span>계약 만기 (7개월·3개월 전)</span><input type="checkbox" data-n="contract" checked></div>
+      <div class="sw"><span>결제일 (하루 전)</span><input type="checkbox" data-n="payday" checked></div>
       <div class="sw"><span>보험 만기 (30일 전)</span><input type="checkbox" data-n="insurance" checked></div>
       <div class="sw"><span>정기검사 (검사 기간 시작)</span><input type="checkbox" data-n="inspection" checked></div>
       <div class="sw"><span>자동차세 납부 시기</span><input type="checkbox" data-n="tax" checked></div>
@@ -1245,9 +1248,11 @@ var CFG = {
       var cur = Object.assign({}, v);
       if (DEMO){ if (!cur.id) cur.id='demo-'+Date.now(); upsertLocal(cur); setCur(cur); lsSave(); return cur; }
       // 테이블에 있는 칸만 보낸다 (화면용 임시 값 model_free·auto_filled 등이 섞이면 저장이 실패함)
-      var COLS=['plate','brand','model','fuel','model_year','usage_type','contract_end','insurance_end','first_reg_date','displacement_cc','is_business','odometer_km','odometer_updated_at','last_service','last_service_est','nickname'];
+      var COLS=['plate','brand','model','fuel','model_year','usage_type','contract_end','insurance_end','first_reg_date','displacement_cc','is_business','odometer_km','odometer_updated_at','last_service','last_service_est','nickname','pay_day'];
       var row = { user_id: store.user.id }; COLS.forEach(function(k){ if (cur[k] !== undefined) row[k] = cur[k]; });
-      var r = cur.id ? await sb.from('vehicles').update(row).eq('id', cur.id).select().single() : await sb.from('vehicles').insert(row).select().single();
+      var send = function(){ return cur.id ? sb.from('vehicles').update(row).eq('id', cur.id).select().single() : sb.from('vehicles').insert(row).select().single(); };
+      var r = await send();
+      if (r.error && row.pay_day !== undefined && /pay_day/.test(r.error.message||'')){ delete row.pay_day; r = await send(); }   // 결제일 칸이 아직 없는 서버: 나머지는 그대로 저장
       if (r.error){ if (r.error.code==='23505') { var e=new Error('dup'); e.dup=true; throw e; } throw r.error; }
       upsertLocal(r.data); setCur(r.data); return r.data;
     },
@@ -1326,6 +1331,14 @@ var CFG = {
     items.sort(function(a,b){ return a.left-b.left; });
     return items;
   }
+  // 매월 결제일(할부·리스·렌트, 선택 입력): 다음 결제일과 남은 날. 그 달에 없는 날짜(31일 등)는 말일로 계산
+  function payNext(v){
+    var pd = Number(v.pay_day||0); if (!(pd>=1 && pd<=31)) return null;
+    var t = new Date(); t.setHours(0,0,0,0);
+    var mk = function(y,m){ var last = new Date(y, m+1, 0).getDate(); return new Date(y, m, Math.min(pd, last)); };
+    var d = mk(t.getFullYear(), t.getMonth()); if (d < t) d = mk(t.getFullYear(), t.getMonth()+1);
+    return { date: ymd(d), days: Math.round((d-t)/86400000), label: pd>=31 ? '말일' : pd+'일' };
+  }
   function buildTiles(v){
     var t = [];
     if (v.usage_type!=='cash' && v.contract_end){ var d=daysTo(v.contract_end);
@@ -1334,6 +1347,10 @@ var CFG = {
       if ((v.usage_type==='lease'||v.usage_type==='rent') && d>210){ var sd=new Date(new Date(v.contract_end+'T00:00:00').getTime()-210*864e5); sub='<br><span class="sub">승계 검토 '+fmtDate(sd.toISOString().slice(0,10))+'까지 권장</span>'; }
       t.push({k:'contract', label:'계약 만기', days:d, total:365, value:'<b>'+fmtDate(v.contract_end)+'</b><br>'+USAGE[v.usage_type]+' 만기'+sub}); }
     else t.push({k:'contract', label:'계약 만기', na: v.usage_type==='cash' ? '현금구매는 만기가 없어요' : '만기일을 입력해 주세요'});
+    if (v.usage_type==='loan' || v.usage_type==='lease' || v.usage_type==='rent'){ var pn = payNext(v);
+      if (!pn) t.push({k:'payday', label:'결제일', na:'정보 수정에서 결제일을 넣으면 하루 전에 알려드려요'});
+      else if (v.contract_end && pn.date > v.contract_end) t.push({k:'payday', label:'결제일', na:'계약 만기 뒤에는 결제일 알림을 보내지 않아요'});
+      else t.push({k:'payday', label:'결제일', monthly:true, days:pn.days, total:31, value:'<b>매월 '+pn.label+'</b><br>하루 전 카톡 알림'}); }
     if (v.usage_type!=='rent'){ if (v.insurance_end){ var d2=daysTo(v.insurance_end); t.push({k:'insurance', label:'보험 만기', days:d2, total:365, value:'<b>'+fmtDate(v.insurance_end)+'</b><br>30일 전부터 갱신 견적'}); } else t.push({k:'insurance', label:'보험 만기', na:'보험 만기일을 입력해 주세요'}); }
     else t.push({k:'insurance', label:'보험', na:'장기렌트는 보험이 포함돼 있어요'});
     var ins = inspection(v);
@@ -1356,7 +1373,7 @@ var CFG = {
   $('#consentBack').addEventListener('click', function(){ show('#vLanding'); });
   $('#consentNext').addEventListener('click', async function(){
     var now = new Date().toISOString();
-    try { await api.saveProfile({ nickname: store.user.nickname, phone: $('#phone').value, terms_agreed_at: now, privacy_agreed_at: now, marketing_agreed_at: consents.mkt ? now : null, notif: {contract:true,insurance:true,inspection:true,tax:true,maint:true,recall:true} }); }
+    try { await api.saveProfile({ nickname: store.user.nickname, phone: $('#phone').value, terms_agreed_at: now, privacy_agreed_at: now, marketing_agreed_at: consents.mkt ? now : null, notif: {contract:true,payday:true,insurance:true,inspection:true,tax:true,maint:true,recall:true} }); }
     catch(e){ toast('저장에 실패했어요'); return; }
     startReg('new'); show('#vReg');
   });
@@ -1508,6 +1525,7 @@ var CFG = {
         +'<div class="calc" id="calcEnd"></div></div>';
     }
     if (u==='loan') h+='<div class="field"><label>할부 완납 예정일</label><input type="date" id="dContract" value="'+esc(reg.contract_end||'')+'"><span class="hint">모르면 비워 두세요.</span></div>';
+    if (u!=='cash') h+='<div class="field"><label>매월 결제일 (선택)</label><select id="dPay"><option value="">선택 안 함</option>'+Array.apply(null,{length:31}).map(function(_,i){ var n=i+1; return '<option value="'+n+'"'+(Number(reg.pay_day)===n?' selected':'')+'>'+(n===31?'말일':n+'일')+'</option>'; }).join('')+'</select><span class="hint">결제일 하루 전에 카톡으로 알려드려요. 모르면 비워 두세요.</span></div>';
     if (u!=='rent') h+='<div class="field"><label>자동차보험 만기일</label><input type="date" id="dIns" value="'+esc(reg.insurance_end||'')+'"></div>';
     if (u==='lease') h+='<div class="field"><label>최초 등록일 (정기검사 계산용 · 자동차등록증) <button class="inline-skip" id="skipReg" type="button">모르겠어요</button></label><input type="date" id="dReg" value="'+esc(reg.first_reg_date||'')+'"><span class="hint">모르면 연식 기준으로 추정해서 계산해요.</span></div>';
     if (isOwned()){
@@ -1534,6 +1552,7 @@ var CFG = {
     if (u==='loan'){ var c2=$('#dContract'); reg.contract_end = c2 && c2.value ? c2.value : null; }
     if (u==='cash') reg.contract_end = null;
     var i=$('#dIns'); if (i) reg.insurance_end = i.value || null; if (u==='rent') reg.insurance_end = null;
+    var pdy=$('#dPay'); if (pdy) reg.pay_day = pdy.value ? Number(pdy.value) : null; if (u==='cash') reg.pay_day = null;
     var r=$('#dReg'); if (r) reg.first_reg_date = r.value || null;
     var cc=$('#dCc'); if (cc) reg.displacement_cc = cc.value ? Number(cc.value) : null;
   }
@@ -1584,7 +1603,7 @@ var CFG = {
   // 차 한 대의 '가장 가까운 일정'
   function nextEvent(v){
     var tiles = buildTiles(v), best=null;
-    tiles.forEach(function(t){ if (t.na) return; var d = t.days!=null ? t.days : (t.kmLeft!=null && t.kmLeft<=1000 ? 0 : null); if (d==null || d < -60) return; if (!best || d < best.days) best = { label:t.label, days:d, km: t.days==null }; });
+    tiles.forEach(function(t){ if (t.na || (t.monthly && t.days>3)) return; var d = t.days!=null ? t.days : (t.kmLeft!=null && t.kmLeft<=1000 ? 0 : null); if (d==null || d < -60) return; if (!best || d < best.days) best = { label:t.label, days:d, km: t.days==null }; });
     return best;
   }
   // ---- 세차하기 좋은 날 알림 (광고성 · 선택) ----
@@ -1734,14 +1753,14 @@ var CFG = {
     $('#carCard').innerHTML = '<div class="plate"><i></i>'+esc(v.plate||'')+'</div><div class="info">'+(v.nickname?'<small style="display:block;color:var(--accent);font-weight:700;font-size:12.5px;margin-bottom:2px;">'+esc(v.nickname)+'</small>':'')+'<b>'+esc(brandName(v.brand))+' '+esc(v.model||'')+'<span class="tag">'+esc(USAGE[v.usage_type]||'')+'</span></b><span>'+esc(v.model_year||'')+'년식'+esc(fuelTxt)+'</span></div><div class="odo"><b>'+(v.odometer_km? num(v.odometer_km)+' km' : '— km')+'</b>'+(v.odometer_updated_at? esc(v.odometer_updated_at)+' 기준' : '주행거리 미입력')+'<br><button type="button" id="odoBtn">주행거리 갱신</button></div>';
     $('#odoBtn').addEventListener('click', function(){ $('#odoInput').value = v.odometer_km||''; $('#odoModal').classList.add('on'); setTimeout(function(){$('#odoInput').focus();},100); });
     var tiles = buildTiles(v);
-    var soon = tiles.filter(function(t){ return t.days!=null && t.days>=0 && t.days<=30; }).sort(function(a,b){return a.days-b.days;});
+    var soon = tiles.filter(function(t){ return t.days!=null && t.days>=0 && t.days<=(t.monthly?3:30); }).sort(function(a,b){return a.days-b.days;});
     var mt = tiles.find(function(t){return t.k==='maint' && t.kmLeft!=null && t.kmLeft<=1000;});
     var line = soon.length ? '이번 달 챙길 것: <b>'+soon.map(function(t){return t.label+' D-'+t.days;}).join(', ')+'</b>' : (mt ? '곧 <b>'+mt.value.replace(/<[^>]+>/g,'')+'</b> 시기예요' : '이번 달은 챙길 일정이 없어요. 편하게 타세요.');
     $('#monthLine').innerHTML = '<i></i><span>'+line+'</span>';
     $('#dashTitle').textContent = soon.length ? '곧 챙길 게 '+soon.length+'개 있어요' : '오늘 챙길 것';
-    var T=$('#tiles'); T.innerHTML = tiles.map(function(t){
+    var T=$('#tiles'); T.classList.toggle('six', tiles.length===6); T.innerHTML = tiles.map(function(t){
       if (t.na) return '<div class="tile"><div class="k">'+t.label+'</div><div class="na">'+esc(t.na)+'</div></div>';
-      var cls = t.days!=null ? (t.days<=30?' hot':(t.days<=90?' soon':'')) : (t.kmLeft<=1000?' hot':'');
+      var cls = t.days!=null ? (t.monthly ? (t.days<=3?' hot':'') : (t.days<=30?' hot':(t.days<=90?' soon':''))) : (t.kmLeft<=1000?' hot':'');
       var pct, big, small;
       if (t.days!=null){ pct = Math.max(0, Math.min(1, 1 - t.days/t.total)); big = t.days<0 ? 'D+'+(-t.days) : 'D-'+t.days; small='남은 일'; }
       else { pct = Math.max(0, Math.min(1, 1 - t.kmLeft/t.total)); big = (t.kmLeft>0? (t.kmLeft>=1000? (t.kmLeft/1000).toFixed(1)+'k' : t.kmLeft) : '0'); small = t.kmLeft>0?'km 남음':'교체 시기'; }
@@ -1774,9 +1793,9 @@ var CFG = {
   $('#deleteAll').addEventListener('click', async function(){ if(!confirm('등록한 차량·알림 정보를 모두 삭제하고 탈퇴할까요?')) return; await api.deleteAll(); toast('삭제됐어요'); route(); });
 
   /* ===================== 사업자: 엑셀 일괄 등록 ===================== */
-  var BULK_HEAD = ['차량번호','이용방식','제조사','차종','연료','연식','계약만기일','보험만기일','최초등록일','배기량','주행거리','별칭'];
+  var BULK_HEAD = ['차량번호','이용방식','제조사','차종','연료','연식','계약만기일','보험만기일','최초등록일','배기량','주행거리','별칭','결제일'];
   function downloadTemplate(){
-    var rows = [BULK_HEAD, ['12가3456','리스','현대','그랜저','가솔린','2023','2027-05-31','2026-11-07','2023-03-15','2497','38500','영업1팀 1호차'], ['123하4567','장기렌트','기아','카니발','디젤','2024','2028-05-19','','','','21000','배송 2호차']];
+    var rows = [BULK_HEAD, ['12가3456','리스','현대','그랜저','가솔린','2023','2027-05-31','2026-11-07','2023-03-15','2497','38500','영업1팀 1호차','25'], ['123하4567','장기렌트','기아','카니발','디젤','2024','2028-05-19','','','','21000','배송 2호차','말일']];
     var csv = '﻿' + rows.map(function(r){ return r.map(function(c){ c=String(c); return /[",\n]/.test(c) ? '"'+c.replace(/"/g,'""')+'"' : c; }).join(','); }).join('\r\n');
     var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='슬림더카_차량일괄등록_양식.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast('양식을 받았어요. 엑셀로 열어 채운 뒤 그대로 올리면 돼요');
@@ -1822,6 +1841,8 @@ var CFG = {
       var dates = {}; [['계약만기일','contract_end'],['보험만기일','insurance_end'],['최초등록일','first_reg_date']].forEach(function(x){ var d=normDate(get(x[0])); if (!d.ok) e.push(x[0]+' 날짜'); else dates[x[1]]=d.val; });
       if ((us==='lease'||us==='rent') && !dates.contract_end) e.push('리스·렌트는 계약만기일 필요');
       var yr = get('연식').replace(/[^\d]/g,''); var odo = Number(get('주행거리').replace(/[^\d]/g,''))||null; var cc = Number(get('배기량').replace(/[^\d]/g,''))||null;
+      var pdRaw = get('결제일').replace(/\s/g,''), pdv = null;
+      if (pdRaw){ pdv = /말일/.test(pdRaw) ? 31 : Number(pdRaw.replace(/[^\d]/g,'')); if (!(pdv>=1 && pdv<=31)) e.push('결제일(1~31 또는 말일)'); }
       if (e.length){ errs.push({ line:line, plate:get('차량번호'), msg:e.join(', ') }); continue; }
       var bid = brandId(get('제조사')); var model = get('차종'); if (!bid && get('제조사')) model = (get('제조사')+' '+model).trim();
       var fuel = FUEL_ALIAS[get('연료').replace(/\s/g,'').toLowerCase()] || (get('연료')||null);
@@ -1829,6 +1850,7 @@ var CFG = {
         contract_end: us==='cash' ? null : (dates.contract_end||null), insurance_end: us==='rent' ? null : (dates.insurance_end||null), first_reg_date: dates.first_reg_date||null,
         displacement_cc: cc, odometer_km: odo, odometer_updated_at: odo ? ymd(new Date()) : null, nickname: get('별칭').slice(0,20) || null, last_service:{}, last_service_est:{} };
       if (odo){ MAINT.forEach(function(m){ v.last_service[m.k] = Math.floor(odo/m.km)*m.km; v.last_service_est[m.k] = true; }); }
+      if (idx['결제일']>=0) v.pay_day = us==='cash' ? null : pdv;   // 양식에 결제일 칸이 있을 때만 보냄(예전 양식은 기존 값 유지)
       v._update = !!existing[plateKey(v.plate)];
       ok.push(v);
     }
