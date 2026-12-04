@@ -1122,6 +1122,28 @@ body{background:#fff; color:var(--text);}
 .v3cond em{color:var(--tx-accent);}
 .mo-ic{background:rgba(18,183,179,.09); border-color:rgba(18,183,179,.25); color:var(--tx-accent);}
 .v3cond:hover .mo-ic{background:rgba(18,183,179,.16); color:var(--tx-accent); border-color:rgba(18,183,179,.5);}
+/* 조건 카드 아래 버튼 (2026-12-04): 6개 모두 노란 카톡 버튼 */
+.v3cond em{align-self:flex-start; margin-top:12px; min-height:40px; padding:9px 16px; border-radius:100px; gap:7px; border:1px solid transparent; line-height:1.2; white-space:nowrap; transition:background .25s;}
+.v3cond:hover em{gap:7px;}
+.v3cond em svg{width:16px; height:16px; flex-shrink:0;}
+.v3cond em.k{background:#FEE500; color:#191600;}
+.v3cond:hover em.k{background:#FFEB3B;}
+/* 실제 출고 사례 줄 (2026-12-04): 홈에는 2개까지만, 더 쌓이면 '더 많은 사례 보기'로 */
+.cs-head{margin:34px 0 14px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;}
+.cs-head b{font-size:20px; letter-spacing:-.02em;}
+.cs-head span{color:var(--text-dim); font-size:14.5px;}
+.cs-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.cs{display:grid; grid-template-columns:42% 1fr; background:#fff; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; box-shadow:var(--sh); color:var(--text); transition:transform .3s var(--ease), border-color .3s;}
+.cs:hover{transform:translateY(-3px); border-color:rgba(18,183,179,.6);}
+.cs img{width:100%; height:100%; min-height:170px; object-fit:cover; display:block;}
+.cs div{padding:20px 22px; display:flex; flex-direction:column; gap:8px; justify-content:center; min-width:0;}
+.cs small{align-self:flex-start; background:rgba(18,183,179,.12); color:var(--tx-accent); font-weight:700; font-size:12.5px; padding:5px 10px; border-radius:100px;}
+.cs b{font-size:18px; line-height:1.4; letter-spacing:-.02em;}
+.cs em{font-style:normal; font-weight:700; font-size:13.5px; color:var(--tx-accent); margin-top:4px;}
+.cs-more{margin-top:16px; text-align:center;}
+.cs-more a{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:12px 26px; border-radius:100px; background:#fff; border:1px solid rgba(10,143,140,.5); color:var(--tx-accent); font-weight:700; font-size:15px; transition:background .25s, color .25s, border-color .25s;}
+.cs-more a:hover{background:var(--tx-accent); color:#fff; border-color:var(--tx-accent);}
+@media (max-width:760px){ .cs-grid{grid-template-columns:1fr; gap:10px;} .cs{grid-template-columns:38% 1fr;} .cs img{min-height:132px;} .cs div{padding:14px 16px;} .cs b{font-size:16px;} .cs-more a{width:100%;} }
 .qchips button{background:#fff;}
 .qchips button[aria-pressed="true"]{color:#04121A;}
 .qimg{background:radial-gradient(80% 60% at 50% 100%, rgba(11,22,55,.1), rgba(11,22,55,0) 70%), linear-gradient(180deg,#F1F5F8,#E6EDF2);}
@@ -1594,12 +1616,17 @@ body{background:#fff; color:var(--text);}
       <p class="lead">회사와 상품마다 심사 기준이 다릅니다. 지금 조건으로 진행되는 곳이 있는지 먼저 확인해 드립니다.</p>
     </div>
     <div class="cond-grid">
-      <a class="v3cond kk" data-place="cond" data-topic="신규법인" data-msg="신규 법인인데 장기렌트가 가능한지 확인 부탁드립니다. (법인 설립 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 21V6l8-3v18"/><path pathLength="1" d="M12 9l8 3v9"/><path pathLength="1" d="M3 21h18"/><path pathLength="1" d="M8 9v.01M8 13v.01M8 17v.01M16 15v.01M16 18v.01"/></svg></i><b>신규 · 신설 법인</b><span>설립한 지 얼마 안 됐거나 매출이 아직 없는 법인</span><em>카톡으로 확인하기 →</em></a>
-      <a class="v3cond" data-place="cond" data-topic="연대보증" href="corp-guarantee.html"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M6 3h9l4 4v14H6z"/><path pathLength="1" d="M15 3v4h4"/><path pathLength="1" d="M9 16c1.2-2.6 2.2-2.6 3 0s2.300 1 3-1"/><path pathLength="1" d="M9 11h6"/></svg></i><b>법인 대표 연대보증</b><span>대표님 개인 보증 없이 진행하고 싶은 경우</span><em>실제 사례 보기 →</em></a>
-      <a class="v3cond" data-place="cond" data-topic="면허1년미만" href="new-license.html"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect pathLength="1" x="3" y="5" width="18" height="14" rx="2.5"/><circle pathLength="1" cx="8.5" cy="11" r="2.2"/><path pathLength="1" d="M5.500 16c.8-1.700 5.200-1.700 6 0"/><path pathLength="1" d="M14 10h4M14 14h3"/></svg></i><b>면허 취득 1년 미만</b><span>운전 경력이 짧아 계약이 어렵다고 들은 경우</span><em>실제 사례 보기 →</em></a>
-      <a class="v3cond kk" data-place="cond" data-topic="소득증빙" data-msg="소득 증빙이 어려운데 장기렌트가 가능한지 확인 부탁드립니다. (직업·개업 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path pathLength="1" d="M9 8h6M9 12h6M9 16h3"/></svg></i><b>소득 증빙이 어려운 경우</b><span>개업 직후이거나 소득 서류가 부족한 경우</span><em>카톡으로 확인하기 →</em></a>
-      <a class="v3cond kk" data-place="cond" data-topic="부결" data-msg="다른 곳에서 심사가 부결됐습니다. 진행할 방법이 있는지 확인 부탁드립니다. (희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle pathLength="1" cx="12" cy="12" r="9"/><path pathLength="1" d="M4.500 12a7.500 7.500 0 0 1 12.800-5.300"/><path pathLength="1" d="M8 12.500l2.800 2.800L16 9.800"/></svg></i><b>다른 곳에서 부결</b><span>신용이나 기존 대출 때문에 거절됐거나 조건이 맞지 않았던 경우</span><em>카톡으로 확인하기 →</em></a>
-      <a class="v3cond kk" data-place="cond" data-topic="기타조건" data-msg="장기렌트 진행이 가능한지 확인 부탁드립니다. (제 상황: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 5h16v11H10l-4 4v-4H4z"/><path pathLength="1" d="M8.500 10.500v.01M12 10.500v.01M15.500 10.500v.01"/></svg></i><b>그 밖의 조건</b><span>여기에 없는 상황도 그대로 말씀해 주세요</span><em>카톡으로 확인하기 →</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="신규법인" data-msg="신규 법인인데 장기렌트가 가능한지 확인 부탁드립니다. (법인 설립 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 21V6l8-3v18"/><path pathLength="1" d="M12 9l8 3v9"/><path pathLength="1" d="M3 21h18"/><path pathLength="1" d="M8 9v.01M8 13v.01M8 17v.01M16 15v.01M16 18v.01"/></svg></i><b>신규 · 신설 법인</b><span>설립한 지 얼마 안 됐거나 매출이 아직 없는 법인</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="연대보증" data-msg="법인 차량을 대표 연대보증 없이 진행할 수 있는지 궁금합니다. (법인 설립 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M6 3h9l4 4v14H6z"/><path pathLength="1" d="M15 3v4h4"/><path pathLength="1" d="M9 16c1.2-2.6 2.2-2.6 3 0s2.300 1 3-1"/><path pathLength="1" d="M9 11h6"/></svg></i><b>법인 대표 연대보증</b><span>대표님 개인 보증 없이 진행하고 싶은 경우</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="면허1년미만" data-msg="면허를 딴 지 1년이 안 됐는데 장기렌트가 가능한지 확인 부탁드립니다. (면허 취득 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect pathLength="1" x="3" y="5" width="18" height="14" rx="2.5"/><circle pathLength="1" cx="8.5" cy="11" r="2.2"/><path pathLength="1" d="M5.500 16c.8-1.700 5.200-1.700 6 0"/><path pathLength="1" d="M14 10h4M14 14h3"/></svg></i><b>면허 취득 1년 미만</b><span>운전 경력이 짧아 계약이 어렵다고 들은 경우</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="소득증빙" data-msg="소득 증빙이 어려운데 장기렌트가 가능한지 확인 부탁드립니다. (직업·개업 시점: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path pathLength="1" d="M9 8h6M9 12h6M9 16h3"/></svg></i><b>소득 증빙이 어려운 경우</b><span>개업 직후이거나 소득 서류가 부족한 경우</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="부결" data-msg="다른 곳에서 심사가 부결됐습니다. 진행할 방법이 있는지 확인 부탁드립니다. (희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle pathLength="1" cx="12" cy="12" r="9"/><path pathLength="1" d="M4.500 12a7.500 7.500 0 0 1 12.800-5.300"/><path pathLength="1" d="M8 12.500l2.800 2.800L16 9.800"/></svg></i><b>다른 곳에서 부결</b><span>신용이나 기존 대출 때문에 거절됐거나 조건이 맞지 않았던 경우</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+      <a class="v3cond kk" data-place="cond" data-topic="기타조건" data-msg="장기렌트 진행이 가능한지 확인 부탁드립니다. (제 상황: / 희망 차종: )" href="#"><i class="mo-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 5h16v11H10l-4 4v-4H4z"/><path pathLength="1" d="M8.500 10.500v.01M12 10.500v.01M15.500 10.500v.01"/></svg></i><b>그 밖의 조건</b><span>여기에 없는 상황도 그대로 말씀해 주세요</span><em class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>가능한지 확인하기</em></a>
+    </div>
+    <div class="cs-head"><b>실제 출고 사례</b><span>다른 곳에서 막혔던 조건으로 실제 출고한 차량입니다.</span></div>
+    <div class="cs-grid">
+      <a class="cs" data-topic="연대보증" href="corp-guarantee.html"><img src="case-carnival-1.jpg" alt="대표 연대보증 없이 출고한 카니발 하이브리드" width="1280" height="960" loading="lazy" decoding="async"><div><small>법인 · 카니발 하이브리드</small><b>매출 없던 법인,<br>대표 연대보증 없이 출고</b><em>사례 보기 →</em></div></a>
+      <a class="cs" data-topic="면허1년미만" href="new-license.html"><img src="case-avante-1.jpg" alt="면허 취득 2개월 고객에게 출고한 아반떼" width="1280" height="960" loading="lazy" decoding="async"><div><small>개인 · 아반떼</small><b>면허 딴 지 2개월,<br>초기비용 없이 첫 차 출고</b><em>사례 보기 →</em></div></a>
     </div>
     <p class="v3-small">개별 심사에 따라 결과가 달라지며, 모든 경우의 승인을 보장하지 않습니다.</p>
   </div>
@@ -2194,6 +2221,11 @@ body{background:#fff; color:var(--text);}
 <script>
 /* 대표번호·푸터 카톡 버튼 누름 측정 */
 (function(){document.querySelectorAll('a.stc-tel,a.stc-kk').forEach(function(a){a.addEventListener('click',function(){try{gtag('event',a.classList.contains('stc-tel')?'tel_click':'kakao_click',{place:a.getAttribute('data-place')||''})}catch(e){}})})})();
+</script>
+
+<script>
+/* 실제 출고 사례 누름 측정 */
+document.querySelectorAll('a.cs, .cs-more a').forEach(function(a){a.addEventListener('click',function(){try{gtag('event','case_click',{place:'home',topic:a.getAttribute('data-topic')||''})}catch(e){}})});
 </script>
 </body>
 </html>

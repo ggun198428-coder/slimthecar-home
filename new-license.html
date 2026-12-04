@@ -455,6 +455,15 @@ a[style*="color:var(--accent)"]{color:var(--tx-accent) !important;}
 /* 휴대폰(사진이 위, 글이 아래로 쌓일 때): 작은 사진 줄을 사진 위에 겹치지 않고 사진 아래에 둔다 */
 @media (max-width:900px){ .tp-ph.tp-gal{aspect-ratio:auto; display:block; height:0; padding:75% 0 62px;} .tp-gal img.g{bottom:62px; height:calc(100% - 62px);} .tp-gal .tp-thumbs{height:62px; padding:0 12px; align-items:center; background:#0A1838;} .tp-gal .tp-nav{margin-top:-52px;} }
 @media (max-width:560px){ .tp-gal .tp-nav{margin-top:-49px;} }
+
+/* ===== 주제 페이지: 사례 카드 아래 버튼 2개 (카톡 문의 · 블로그) ===== */
+.tp-links{gap:10px; margin-top:24px; font-size:14.5px;}
+.tp-links a.tp-lb{flex:1 1 196px; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:50px; padding:13px 14px; border-radius:100px; border:1px solid transparent; line-height:1.2; white-space:nowrap; letter-spacing:-.01em; transition:transform .25s var(--ease), background .25s, border-color .25s, color .25s;}
+.tp-links a.tp-lb svg{width:18px; height:18px; flex-shrink:0;}
+.tp-links a.tp-lb-k{background:#FEE500; color:#191600; box-shadow:0 10px 22px -14px rgba(180,150,0,.7);}
+.tp-links a.tp-lb-k:hover{background:#FFEB3B; transform:translateY(-2px);}
+.tp-links a.tp-lb-b{background:#fff; color:var(--text); border-color:var(--line-hi);}
+.tp-links a.tp-lb-b:hover{border-color:var(--tx-accent); color:var(--tx-accent); transform:translateY(-2px);}
 </style>
 
 </head>
@@ -540,8 +549,8 @@ a[style*="color:var(--accent)"]{color:var(--tx-accent) !important;}
           <li class="res"><span>진행 결과</span><b>초기비용 없이 아반떼 출고 · 보험료·자동차세·정비 포함</b></li>
         </ul>
         <div class="tp-links">
-          <a class=" kk" data-place="topic_case" data-topic="면허1년미만" data-msg="면허를 딴 지 1년이 안 됐는데 장기렌트가 가능한지 확인 부탁드립니다. (나이: / 면허 취득 시점: / 희망 차종: )" href="https://pf.kakao.com/_AxelFX/chat" target="_blank" rel="noopener">비슷한 상황 문의하기 →</a>
-          <a href="https://blog.naver.com/slimthecar_chaide/224503893035" target="_blank" rel="noopener">사례 자세히 보기 (블로그)</a>
+          <a class="tp-lb tp-lb-k kk" data-place="topic_case" data-topic="면허1년미만" data-msg="면허를 딴 지 1년이 안 됐는데 장기렌트가 가능한지 확인 부탁드립니다. (나이: / 면허 취득 시점: / 희망 차종: )" href="https://pf.kakao.com/_AxelFX/chat" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5C6.9 3.5 2.8 6.7 2.8 10.7c0 2.6 1.7 4.800 4.300 6.100l-.9 3.300c-.1.300.2.500.5.400l3.900-2.600c.5.100.9.100 1.400.100 5.100 0 9.200-3.200 9.200-7.300S17.100 3.500 12 3.500z"/></svg>비슷한 상황 문의하기</a>
+          <a class="tp-lb tp-lb-b" href="https://blog.naver.com/slimthecar_chaide/224503893035" target="_blank" rel="noopener">블로그에서 자세히 보기</a>
         </div>
       </div>
     </article>
