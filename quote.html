@@ -904,6 +904,7 @@ body{background:#fff; color:var(--text);}
   function vname(v){ return v.variant || v.trim || ''; }
   function vgrade(v){ return ((v.year || '') + (v.trim && v.trim !== v.variant ? ' ' + v.trim : '')).replace(/^ /, ''); }   /* 예: 27년형 프레스티지 5인승 */
   function gkey(v){ return v.brand + '|' + v.model + '|' + (v.variant || ''); }   /* 같은 세부 모델(등급만 다른 것)끼리의 묶음 */
+  function mkey(v){ return v.brand + '|' + v.model; }   /* 같은 차종(세부 모델·등급만 다른 것)끼리의 묶음 */
   function ckey(v){ return v.id + '|' + st.mil + '|' + st.dep + '|' + st.pre; }
   function rpc(fn, body, auth){
     var h = { 'Content-Type': 'application/json', 'apikey': QKEY }; if (auth) h.Authorization = 'Bearer ' + QKEY;
@@ -953,7 +954,7 @@ body{background:#fff; color:var(--text);}
     h += '<div class="qp-sec" id="qpTrims"><p class="qp-eb"><b>3</b>등급 선택 <span class="qp-eb-s">' + (v.variant || v.model) + '</span></p><div class="qp-trims">' + trims.map(function(x){
       return '<button type="button" class="qp-trim" aria-pressed="' + (x.id === v.id) + '" data-veh="' + x.id + '"><span class="tn">' + x.trim + '</span><span class="tp">' + man(x.price) + '</span></button>'; }).join('') + '</div><p class="qp-opt">옵션·색상은 카카오톡으로 알려주시면 확정 견적에 반영합니다.</p></div>';
     function chips(key, items, cur, dis){ return items.map(function(it){ return '<button type="button" class="qp-chip" aria-pressed="' + (String(it[0]) === String(cur)) + '" data-' + key + '="' + it[0] + '"' + (dis && dis(it[0]) ? ' disabled' : '') + '>' + it[1] + '</button>'; }).join(''); }
-    h += '<div class="qp-sec"><p class="qp-eb"><b>4</b>조건 선택</p><div class="qp-cond">'
+    h += '<div class="qp-sec" id="qpCond"><p class="qp-eb"><b>4</b>조건 선택</p><div class="qp-cond">'
       + '<div class="qp-row"><span class="lab">계약기간</span><div class="qp-chips">' + chips('per', PER.map(function(p, i){ return [i, p + '개월']; }), st.per) + '</div></div>'
       + '<div class="qp-row"><span class="lab">연 주행</span><div class="qp-chips">' + chips('mil', MIL, st.mil) + '</div></div>'
       + '<div class="qp-row"><span class="lab">보증금</span><div class="qp-chips">' + chips('dep', PCT.map(function(p){ return [p, Math.round(p * 100) + '%']; }), st.dep, function(p){ return p + st.pre > 0.5; }) + '</div></div>'
@@ -975,7 +976,7 @@ body{background:#fff; color:var(--text);}
     var headH = '<div class="qp-head"><h2>' + v.model + ' <span>' + vname(v) + '</span></h2><p class="sub">' + vgrade(v) + ' · 차량가 ' + won(v.price) + '원' + (v.subsidy ? ' · 전기차 보조금 −' + won(v.subsidy) + '원' : '') + '</p></div>';
     function cta(ok){ return '<div class="qp-cta"><a class="qp-btn k" href="' + KAKAO + '" target="_blank" rel="noopener" data-kakao="result">' + KICON + '이 조건으로 카톡 확정 견적 받기</a>' + (ok ? '<button type="button" class="qp-btn o" id="copyBtn">견적 요약 복사</button>' : '') + '</div>'; }
     if (loading){
-      if (shownVeh === gkey(v)){ elRes.classList.add('qp-busy'); var hd = elRes.querySelector('.qp-head'); if (hd) hd.outerHTML = headH; return; }   /* 같은 세부 모델의 등급·조건만 바뀜: 금액이 올 때까지 지금 숫자를 그대로 둔다 */
+      if (shownVeh === mkey(v)){ elRes.classList.add('qp-busy'); var hd = elRes.querySelector('.qp-head'); if (hd) hd.outerHTML = headH; return; }   /* 같은 차종의 세부 모델·등급·조건만 바뀜: 금액이 올 때까지 지금 숫자를 그대로 둔다 */
       prev = {}; shownVeh = null; elRes.className = 'qp-result loading';
       elRes.innerHTML = headH + '<div class="qp-big"><span class="v qp-wait">· · ·</span><span class="u">원 / 월</span><span class="k">금액을 불러오는 중입니다</span></div>' + cta(false);
       setStick(v, null); return;
@@ -988,7 +989,7 @@ body{background:#fff; color:var(--text);}
         : (st.dep + st.pre > 0.5) ? '보증금과 선납금의 합계는 최대 50%까지 선택할 수 있습니다.' : '이 조합은 카카오톡으로 문의해 주세요.') + '</div>' + cta(false);
       setStick(v, null); return;
     }
-    if (shownVeh !== gkey(v)) prev = {};   /* 세부 모델이 바뀌면 숫자를 처음부터 보여 준다 */
+    if (shownVeh !== mkey(v)) prev = {};   /* 차종이 바뀌면 숫자를 처음부터 보여 준다 */
     var depAmt = Math.round(v.price * st.dep), preAmt = Math.round(v.price * st.pre);
     if (prev.after == null && prev.rent != null) prev.after = prev.rent;   /* 선납을 처음 고르면 월 렌트료에서 내려오는 것처럼 */
     var h = headH + '<div class="qp-big">' + tn('rent', b[0], '', 'v') + '<span class="u">원 / 월</span><span class="k">월 렌트료 · ' + PER[st.per] + '개월 · 연 ' + milLabel() + ' · 보증금 ' + Math.round(st.dep * 100) + '% · 부가세 포함</span></div>';
@@ -1002,7 +1003,7 @@ body{background:#fff; color:var(--text);}
     elRes.className = 'qp-result'; elRes.innerHTML = h;
     var next = { dep: st.dep ? depAmt : 0, pre: st.pre ? preAmt : 0, pre2: st.pre ? preAmt : 0 };
     Array.prototype.forEach.call(elRes.querySelectorAll('[data-tw]'), function(n){ var k = n.getAttribute('data-tw'), to = +n.getAttribute('data-val'); tween(n, prev[k], to, n.getAttribute('data-suf')); next[k] = to; });
-    prev = next; shownVeh = gkey(v); setStick(v, b[0]);
+    prev = next; shownVeh = mkey(v); setStick(v, b[0]);
   }
   function render(){
     var v = veh(); st.veh = v.id;
@@ -1037,16 +1038,31 @@ body{background:#fff; color:var(--text);}
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done).catch(function(){ fallback(s, msg); }); else fallback(s, msg);
   }
   function fallback(s, msg){ var ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); showToast(msg); } catch (e) { showToast('복사가 막혀 있어요. 글자를 길게 눌러 복사해 주세요'); } document.body.removeChild(ta); }
-  function scrollVars(){ scrollTo('qpVars'); }
-  function scrollTo(id){ var el = document.getElementById(id); if (!el || window.innerWidth >= 980) return; var y = el.getBoundingClientRect().top + window.pageYOffset - 76; window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' }); }
+  /* 고르면 다음 단계로 자연스럽게 이동한다 (PC·휴대폰 모두) */
+  var trimMoved = {};   /* 세부 모델별로, 등급을 고른 뒤 조건으로 한 번 내려갔는지 */
+  function goStep(id){
+    var el = document.getElementById(id); if (!el) return;
+    var hd = document.querySelector('.site-header'), off = (hd ? hd.offsetHeight : 64) + 14;
+    var sk = document.getElementById('qpStick'), sb = (sk && !sk.hidden) ? sk.offsetHeight : 0;
+    var r = el.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+    if (r.top >= off - 2 && r.bottom <= vh - sb - 8) return;   /* 다음 단계가 이미 화면에 다 보이면 그대로 둔다 */
+    window.scrollTo({ top: Math.max(0, r.top + window.pageYOffset - off), behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function stepAfter(from){
+    var nVar = elLeft ? elLeft.querySelectorAll('#qpVars .qp-var').length : 0, nTrim = elLeft ? elLeft.querySelectorAll('#qpTrims .qp-trim').length : 0, k = gkey(veh());
+    if (from === 'model' && nVar > 1) return goStep('qpVars');
+    if (from !== 'trim' && nTrim > 1) return goStep('qpTrims');   /* 고를 것이 하나뿐인 단계는 건너뛴다 */
+    if (from === 'trim' && trimMoved[k]) return;                  /* 등급을 바꿔 가며 비교할 때는 화면을 그대로 둔다 */
+    trimMoved[k] = 1; goStep('qpCond');
+  }
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('button,a') : null; if (!b || !DATA) return;
     var d = b.dataset || {};
     if (d.kakao){ toastAt = b; copy(summary(), '견적 요약을 복사했어요. 카톡 창에 붙여넣기만 하세요'); try { gtag('event', 'kakao_click', { place: 'quote_' + d.kakao, topic: veh().model }); } catch (err) {} return; }
     if (!app.contains(b) || b.disabled) return;
     if (d.brand){ st.brand = d.brand; if (veh().brand !== st.brand){ st.veh = DATA.vehicles.filter(function(x){ return x.brand === st.brand; })[0].id; } render(); return; }
-    if (d.model){ var first = DATA.vehicles.filter(function(x){ return x.brand === st.brand && x.model === d.model; })[0]; if (first){ st.veh = first.id; render(); scrollVars(); } return; }
-    if (d.veh){ var wasVar = b.classList.contains('qp-var'); st.veh = d.veh; render(); if (wasVar) scrollTo('qpTrims'); return; }
+    if (d.model){ var first = DATA.vehicles.filter(function(x){ return x.brand === st.brand && x.model === d.model; })[0]; if (first){ st.veh = first.id; render(); stepAfter('model'); } return; }
+    if (d.veh){ var wasVar = b.classList.contains('qp-var'); st.veh = d.veh; render(); stepAfter(wasVar ? 'var' : 'trim'); return; }
     if (d.per !== undefined){ st.per = +d.per; render(); return; }
     if (d.mil){ st.mil = d.mil; render(); return; }
     if (d.dep !== undefined){ st.dep = +d.dep; render(); return; }
