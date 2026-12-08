@@ -217,7 +217,7 @@ const pct=c=>Math.round(Object.keys(c.checklist||{}).length/ALLCK.length*100);
 const dueTxt=d=>{if(!d)return'';const n=dayDiff(d,TODAY());return n<0?`${-n}일 지남`:n==0?'오늘':n==1?'내일':d.slice(0,4)!=TODAY().slice(0,4)?d:md(d)};
 function expTag(c){const e=(c.contract||{}).end_date;if(!e)return'-';const n=dayDiff(e,TODAY());const mo=Math.round(n/30.4);
  const cls=n<0?'t-gray':n<=93?'t-red':n<=186?'t-amb':'t-navy';return `<span class="tag ${cls}">${n<0?'만기 지남':mo>=1?mo+'개월 남음':n+'일 남음'}</span> <span style="font-size:12px;color:var(--sub)">${e}</span>`}
-const lastTxt=c=>{const n=quiet(c);return n==0?'오늘':n+'일 전'};
+const lastTxt=c=>{if(!c.last_contact_at)return'-';const n=dayDiff(TODAY(),dayOf(c.last_contact_at));return n==0?'오늘':n+'일 전'};
 
 // ===== 로그인 게이트 =====
 async function boot(){
@@ -251,15 +251,15 @@ function counts(){const n=C.filter(atRisk).length;$('#nRisk').textContent=n||'';
 document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>go(a.dataset.v));
 const R={};
 let Q='';
-const match=c=>!Q||[c.name,c.phone,c.car,c.region].some(x=>(x||'').toLowerCase().includes(Q.toLowerCase()));
-const srchBox=()=>`<input class="in srch" id="q" placeholder="이름·번호·차종·지역 검색" value="${esc(Q)}" oninput="Q=this.value;clearTimeout(window._q);window._q=setTimeout(()=>{const p=this.selectionStart;R[view]();const i=$('#q');if(i){i.focus();i.setSelectionRange(p,p)}},250)">`;
+const match=c=>!Q||[c.name,c.biz_name,c.phone,c.car,c.region,(c.contract||{}).plate,(c.contract||{}).finance].some(x=>(x||'').toLowerCase().includes(Q.toLowerCase()));
+const srchBox=()=>`<input class="in srch" id="q" placeholder="이름·상호·번호·차종·차량번호 검색" value="${esc(Q)}" oninput="Q=this.value;clearTimeout(window._q);window._q=setTimeout(()=>{const p=this.selectionStart;R[view]();const i=$('#q');if(i){i.focus();i.setSelectionRange(p,p)}},250)">`;
 function line(c,right,sub){return `<div class="row1" onclick="openC('${c.id}')"><span>${TEMP[c.temp].split(' ')[0]}</span><div><div class="nm">${esc(c.name)} <span style="font-weight:400;color:var(--sub)">· ${esc(c.car||'차종 미정')}</span> ${stTag(c.stage)}</div><div class="ds">${esc(sub)}</div></div><div class="when">${right}</div></div>`}
 const wd=['일','월','화','수','목','금','토'];
 
 R.dash=()=>{const cs=C.filter(match);
  const Lt=cs.filter(c=>c.stage!='hold'&&late(c)),T=cs.filter(c=>c.stage!='hold'&&isToday(c)),N=cs.filter(noNext),S=cs.filter(c=>sleep(c)&&!late(c)&&!noNext(c)),W=cs.filter(waitQ);
  const tl=L.filter(l=>dayOf(l.created_at)==TODAY()&&l.kind=='log');const d=new Date();
- const monthNew=C.filter(c=>c.created_at&&c.created_at.slice(0,7)==TODAY().slice(0,7)).length;
+ const monthNew=C.filter(c=>c.source!='기존 고객'&&c.created_at&&c.created_at.slice(0,7)==TODAY().slice(0,7)).length;
  $('#main').innerHTML=`<div class="hd"><h1>오늘 · ${d.getMonth()+1}월 ${d.getDate()}일 (${wd[d.getDay()]})</h1><div class="grow"></div>${srchBox()}<button class="btn pri" onclick="newC()">＋ 빠른 등록</button></div>
  <div class="grid k4">
   <div class="card kpi alert"><div class="l">⚠️ 놓칠 위험 고객</div><div class="v">${C.filter(atRisk).length}명</div><div class="d">기한 지남 · 다음 할 일 없음 · 7일 연락 없음</div></div>
@@ -304,12 +304,13 @@ R.pipe=()=>{const cs=C.filter(match);$('#main').innerHTML=`<div class="hd"><h1>�
  document.querySelectorAll('.col').forEach(col=>{col.ondragover=e=>{e.preventDefault();col.classList.add('drop')};col.ondragleave=()=>col.classList.remove('drop');
   col.ondrop=async e=>{e.preventDefault();col.classList.remove('drop');await setSt(e.dataTransfer.getData('id'),col.dataset.s,false)}})};
 
-let fSt='all';
+let fSt='all',sEnd=false;
 R.list=()=>{const rows=C.filter(match).filter(c=>fSt=='all'||(fSt=='risk'?atRisk(c):c.stage==fSt));
+ if(sEnd)rows.sort((a,b)=>((a.contract||{}).end_date||'9999').localeCompare((b.contract||{}).end_date||'9999'));
  $('#main').innerHTML=`<div class="hd"><h1>고객 목록</h1><div class="grow"></div>${srchBox()}<button class="btn" onclick="exportX()">⬇ 엑셀로 내려받기</button><button class="btn" onclick="oldC()">🚗 기존 고객 등록</button><button class="btn pri" onclick="newC()">＋ 빠른 등록</button></div>
  <div class="filters"><span class="chip ${fSt=='all'?'on':''}" onclick="fSt='all';R.list()">전체 ${C.length}</span><span class="chip ${fSt=='risk'?'on':''}" style="${fSt=='risk'?'':'color:var(--red);border-color:#f6c4c6'}" onclick="fSt='risk';R.list()">⚠️ 놓칠 위험 ${C.filter(atRisk).length}</span>${STAGES.map(s=>`<span class="chip ${fSt==s[0]?'on':''}" onclick="fSt='${s[0]}';R.list()">${s[1]} ${C.filter(c=>c.stage==s[0]).length}</span>`).join('')}</div>
- <div style="overflow-x:auto"><table><tr><th>고객</th><th>단계</th><th>온도</th><th>차종</th><th>지역</th><th>마지막 연락</th><th>다음 할 일</th><th>기한</th><th>만기</th><th>확인</th><th>유입</th></tr>
- ${rows.map(c=>`<tr class="cl" onclick="openC('${c.id}')"><td><b>${esc(c.name)}</b><br><span style="color:var(--sub);font-size:12px">${esc(c.cust_type||'')} · ${esc(c.phone||'-')}</span></td><td>${stTag(c.stage)}</td><td>${TEMP[c.temp]}</td><td>${esc(c.car||'-')}</td><td>${esc(c.region||'-')}</td><td>${lastTxt(c)}</td><td>${c.next_task?esc(c.next_task):(open(c)?'<span class="tag t-red">없음</span>':'-')}</td><td>${c.next_due?`<span class="tag ${late(c)?'t-red':isToday(c)?'t-teal':'t-gray'}">${dueTxt(c.next_due)}</span>`:''}</td><td>${expTag(c)}</td><td><div class="prog"><div class="pb"><i style="width:${pct(c)}%"></i></div>${pct(c)}%</div></td><td>${esc(c.source||'-')}</td></tr>`).join('')}</table></div>
+ <div style="overflow-x:auto"><table><tr><th>고객</th><th>유형</th><th>단계</th><th>차종</th><th>지역</th><th>마지막 연락</th><th>다음 할 일</th><th>기한</th><th style="cursor:pointer" title="누르면 만기 가까운 순으로 정렬돼요" onclick="sEnd=!sEnd;R.list()">만기 ${sEnd?'▲':'↕'}</th><th>확인</th><th>유입</th></tr>
+ ${rows.map(c=>`<tr class="cl" onclick="openC('${c.id}')"><td><b>${esc(c.name)}</b>${c.biz_name?`<br><span style="font-size:12.5px">${esc(c.biz_name)}</span>`:''}<br><span style="color:var(--sub);font-size:12px">${esc(c.phone||'-')}</span></td><td>${esc(c.cust_type||'-')}</td><td>${stTag(c.stage)}</td><td>${esc(c.car||'-')}${(c.contract||{}).plate?`<br><span style="color:var(--sub);font-size:12px">${esc(c.contract.plate)}</span>`:''}</td><td>${esc(c.region||'-')}</td><td>${lastTxt(c)}</td><td>${c.next_task?esc(c.next_task):(open(c)?'<span class="tag t-red">없음</span>':'-')}</td><td>${c.next_due?`<span class="tag ${late(c)?'t-red':isToday(c)?'t-teal':'t-gray'}">${dueTxt(c.next_due)}</span>`:''}</td><td>${expTag(c)}</td><td><div class="prog"><div class="pb"><i style="width:${pct(c)}%"></i></div>${pct(c)}%</div></td><td>${esc(c.source||'-')}</td></tr>`).join('')}</table></div>
  ${rows.length?'':'<div class="empty" style="padding:20px">해당하는 고객이 없어요</div>'}`};
 
 R.tpl=()=>{$('#main').innerHTML=`<div class="hd"><h1>카톡 문구</h1></div><div class="note" style="margin:-8px 0 12px">누르면 복사돼요. 고객 상세의 '💬 문구'에서 쓰면 {이름}·{차종}이 자동으로 채워져요.</div>
@@ -317,16 +318,16 @@ R.tpl=()=>{$('#main').innerHTML=`<div class="hd"><h1>카톡 문구</h1></div><di
 function copyTpl(i,c){let p=TPL[i][1];if(c)p=p.replace(/\{이름\}/g,c.name).replace(/\{차종\}/g,c.car||'차량');navigator.clipboard.writeText(p).then(()=>toast('복사됐어요 — 카톡에 붙여넣으세요'),()=>toast('복사 실패'))}
 
 // ===== 엑셀 등록 =====
-const COLS=['이름','휴대폰','고객유형','지역','차종','차량번호','이용방식','금융사','계약일','출고일','계약기간','만기일','약정거리','보증금','선납금','월납입금','만기시','단계','유입경로','메모'];
+const COLS=['이름','휴대폰','고객유형','상호','지역','차종','차량번호','이용방식','금융사','계약일','출고일','계약기간','만기일','약정거리','보증금','선납금','월납입금','만기시','단계','유입경로','메모'];
 let PREV=null;
 R.import=()=>{$('#main').innerHTML=`<div class="hd"><h1>엑셀로 고객 한 번에 등록</h1></div>
  <div class="grid two"><div><div class="drop-zone" id="dz">📄<br><b>엑셀(xlsx)·CSV 파일을 끌어 놓거나 눌러서 고르세요</b><br><span style="font-size:12.5px">첫 줄은 칸 이름</span><input type="file" id="fx" accept=".xlsx,.xls,.csv" hidden></div>
  <div style="margin-top:10px"><button class="btn" onclick="tplDown()">⬇ 양식 받기</button></div><div id="pv"></div></div>
- <div class="card"><h3>양식 칸</h3><div style="font-size:13px;line-height:1.9">이름* · 휴대폰 · 고객유형(개인/개인사업자/법인) · 지역 · 차종 · 차량번호 · 이용방식 · 금융사 · 계약일 · 출고일 · 계약기간(개월) · 만기일 · 약정거리(km) · 보증금 · 선납금 · 월납입금 · 만기시(인수/반납) · 단계 · 유입경로 · 메모</div>
+ <div class="card"><h3>양식 칸</h3><div style="font-size:13px;line-height:1.9">이름* · 휴대폰 · 고객유형(개인/개인사업자/법인) · 상호 · 지역 · 차종 · 차량번호 · 이용방식 · 금융사 · 계약일 · 출고일 · 계약기간(개월) · 만기일 · 약정거리(km) · 보증금 · 선납금 · 월납입금 · 만기시(인수/반납) · 단계 · 유입경로 · 메모</div>
  <div class="note">• 단계를 비우면 '신규 문의'. 이미 출고한 고객은 '출고·관리 중' 또는 '관리'라고 쓰면 돼요.<br>• 같은 휴대폰 번호가 CRM에 있으면 '이미 있음', 같은 파일 안에 두 번 나오면 두 번째부터 '파일 안 중복'으로 건너뛰어요. 기존 고객 정보는 바꾸지 않아요.<br>• 번호가 없는 줄은 같은 이름이 있을 때만 '확인 필요'로 멈춰요.<br>• 메모는 상담일지 첫 기록으로 남아요.<br>• 계약 칸(금융사·만기일 등)이 있고 단계를 비우면 '출고·관리 중'으로 들어가요.<br>• 만기일이 비어 있으면 출고일 + 계약기간으로 계산해요. 날짜는 2027-05-31 / 2027.05.31 / 20270531 / 엑셀 날짜 모두 돼요.<br>• 만기일이 있으면 '만기 6개월 전 연락'이 다음 할 일로 자동으로 잡혀요.</div></div></div>`;
  const dz=$('#dz'),fx=$('#fx');dz.onclick=()=>fx.click();fx.onchange=()=>fx.files[0]&&readFile(fx.files[0]);
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');e.dataTransfer.files[0]&&readFile(e.dataTransfer.files[0])}};
-function tplDown(){const csv='﻿'+COLS.join(',')+'\n홍길동,010-1234-5678,개인,경기 수원,기아 카니발 하이리무진,123가4567,장기렌트,A캐피탈,2025-03-02,2025-03-20,48,2029-03-19,20000,15000000,0,850000,반납,출고·관리 중,소개,와이프 명의\n';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='슬림더카_고객등록_양식.csv';a.click()}
+function tplDown(){const csv='﻿'+COLS.join(',')+'\n홍길동,010-1234-5678,개인,,경기 수원,기아 카니발 하이리무진,123가4567,장기렌트,A캐피탈,2025-03-02,2025-03-20,48,2029-03-19,20000,15000000,0,850000,반납,출고·관리 중,소개,와이프 명의\n';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='슬림더카_고객등록_양식.csv';a.click()}
 function stageOf(v){v=String(v||'').trim();if(!v)return'new';const s=STAGES.find(s=>s[1]==v||s[0]==v||s[1].includes(v)||v.includes(s[1].slice(0,2)));if(/관리|출고 ?완료/.test(v))return'done';return s?s[0]:'new'}
 // 번호 비교용 열쇠: 하이픈·공백·앞자리 0 빠짐·+82 표기를 모두 같은 번호로 봄
 const digits=p=>{let d=String(normPhone(p)||'').replace(/\D/g,'');if(d.startsWith('82')&&d.length>=11)d='0'+d.slice(2).replace(/^0/,'');return d};
@@ -350,7 +351,7 @@ async function readFile(f){if(!window.XLSX){toast('엑셀 읽기 도구를 불�
  PREV=rows.map((r,i)=>{const g=k=>String(r[k]??'').trim();const eo=g('만기시').replace(/\s/g,'');const ct={plate:g('차량번호'),finance:g('금융사'),product:g('상품(예전 기록)'),deposit:g('보증금').replace(/[^\d]/g,''),prepay:g('선납금').replace(/[^\d]/g,''),end_opt:/인수/.test(eo)?'인수':/반납/.test(eo)?'반납':'',contract_date:parseDate(g('계약일')),delivery_date:parseDate(g('출고일')),term:g('계약기간').replace(/[^\d]/g,''),end_date:parseDate(g('만기일')),km:g('약정거리').replace(/[^\d]/g,''),monthly:g('월납입금').replace(/[^\d]/g,'')};
   if(!ct.end_date&&ct.delivery_date&&ct.term)ct.end_date=addMonths(ct.delivery_date,+ct.term);Object.keys(ct).forEach(k=>{if(!ct[k]||(['deposit','prepay'].includes(k)&&+ct[k]==0))delete ct[k]});
   const hasCt=Object.keys(ct).length>0;
-  return {name:g('이름'),phone:normPhone(g('휴대폰')||g('휴대폰번호')||g('전화번호')),cust_type:TYPES.includes(g('고객유형'))?g('고객유형'):'개인',region:g('지역')||null,car:g('차종')||null,way:g('이용방식')||null,stage:g('단계')?stageOf(g('단계')):(hasCt?'done':'new'),source:g('유입경로')||'기존 고객',contract:ct,_memo:g('메모'),_row:i+2}});
+  return {name:g('이름'),phone:normPhone(g('휴대폰')||g('휴대폰번호')||g('전화번호')),cust_type:TYPES.includes(g('고객유형'))?g('고객유형'):'개인',biz_name:g('상호')||null,region:g('지역')||null,car:g('차종')||null,way:g('이용방식')||null,stage:g('단계')?stageOf(g('단계')):(hasCt?'done':'new'),source:g('유입경로')||'기존 고객',contract:ct,_memo:g('메모'),_row:i+2}});
  judge(PREV,C);renderPV()}
 function forceRow(i,on){PREV[i]._force=on;renderPV()}
 function renderPV(){const n=PREV.filter(willAdd).length;const cnt=k=>PREV.filter(o=>o._st==k).length;
@@ -375,7 +376,7 @@ async function doImport(){$('#impBtn').disabled=true;$('#impBtn').textContent='�
 function exportX(){if(!window.XLSX)return toast('잠시 후 다시 눌러 주세요');
  const num=v=>v==null||v===''?'':(/^\d+$/.test(String(v))?+v:v);const hasProd=C.some(c=>(c.contract||{}).product);
  const rows=C.map(c=>{const ct=c.contract||{};
-  const r={이름:c.name,휴대폰:c.phone||'',고객유형:c.cust_type||'',지역:c.region||'',차종:c.car||'',차량번호:ct.plate||'',이용방식:c.way||'',금융사:ct.finance||'',계약일:ct.contract_date||'',출고일:ct.delivery_date||'',계약기간:num(ct.term),만기일:ct.end_date||'',약정거리:num(ct.km),보증금:num(ct.deposit),선납금:num(ct.prepay),월납입금:num(ct.monthly),만기시:ct.end_opt||'',단계:stg(c.stage)[1],유입경로:c.source||'',메모:c.memo||''};
+  const r={이름:c.name,휴대폰:c.phone||'',고객유형:c.cust_type||'',상호:c.biz_name||'',지역:c.region||'',차종:c.car||'',차량번호:ct.plate||'',이용방식:c.way||'',금융사:ct.finance||'',계약일:ct.contract_date||'',출고일:ct.delivery_date||'',계약기간:num(ct.term),만기일:ct.end_date||'',약정거리:num(ct.km),보증금:num(ct.deposit),선납금:num(ct.prepay),월납입금:num(ct.monthly),만기시:ct.end_opt||'',단계:stg(c.stage)[1],유입경로:c.source||'',메모:c.memo||''};
   if(hasProd)r['상품(예전 기록)']=ct.product||'';
   return Object.assign(r,{온도:TEMP[c.temp]||'',다음할일:c.next_task||'',기한:c.next_due||'',마지막연락:c.last_contact_at?dayOf(c.last_contact_at):'',등록일:dayOf(c.created_at)})});
  const head=[...COLS,...(hasProd?['상품(예전 기록)']:[]),'온도','다음할일','기한','마지막연락','등록일'];
@@ -391,7 +392,7 @@ function openC(id,focusNext){const c=C.find(x=>x.id==id);if(!c)return;cur=c;cons
  const ck=c.checklist||{};const nextCk=ALLCK.find(k=>!ck[k]);const lg=logsOf(c.id);const phases=[...new Set(lg.map(l=>l.stage||'new'))];
  let draft='';try{draft=localStorage.getItem(draftKey(c.id))||''}catch(e){}
  $('#drawer').innerHTML=`<div class="dh"><div class="top"><h2>${esc(c.name)}</h2><span class="tag t-gray">${esc(c.cust_type||'')}</span>${stTag(c.stage)}<span class="tag t-gray">${TEMP[c.temp]}</span><span class="x" onclick="closeC()">✕</span></div>
- <div style="color:var(--sub);margin-top:4px;font-size:12.5px">${c.phone?`<a href="tel:${esc(c.phone)}" style="color:inherit">${esc(c.phone)}</a>`:'연락처 없음'} · 📍 ${esc(c.region||'지역 미입력')} · ${esc(c.source||'')} · ${esc(c.car||'차종 미정')}${c.way?' · '+esc(c.way):''}</div>
+ <div style="color:var(--sub);margin-top:4px;font-size:12.5px">${c.biz_name?esc(c.biz_name)+' · ':''}${c.phone?`<a href="tel:${esc(c.phone)}" style="color:inherit">${esc(c.phone)}</a>`:'연락처 없음'} · 📍 ${esc(c.region||'지역 미입력')} · ${esc(c.source||'')} · ${esc(c.car||'차종 미정')}${c.way?' · '+esc(c.way):''}</div>
  <div class="glance"><div>현재 단계<b>${stg(c.stage)[1]}</b></div><div>마지막 연락<b>${lastTxt(c)}</b></div>
   <div class="nx ${(c.next_task&&late(c))||noNext(c)?'late':''}">다음 할 일<b>${c.next_task?dueTxt(c.next_due)+' · '+esc(c.next_task):(open(c)?'⚠️ 없음 — 정해 주세요':'-')}</b></div>
   <div>확인 진행<b>${Object.keys(ck).length}/${ALLCK.length} · 다음: ${nextCk||'완료'}</b></div></div>
@@ -406,7 +407,7 @@ function openC(id,focusNext){const c=C.find(x=>x.id==id);if(!c)return;cur=c;cons
    <div class="lbl">이번에 확인된 것 <span style="font-weight:500">(누르면 체크리스트에 반영)</span></div><div class="filters" style="margin:0" id="fCk">${ALLCK.filter(k=>!ck[k]).map(k=>`<span class="chip ck" data-v="${k}" onclick="this.classList.toggle('on')">＋ ${k}</span>`).join('')||'<span class="note">모두 확인됨</span>'}</div>
    <div class="two2" style="margin-top:4px"><div><div class="lbl">고객 온도</div><div class="filters" style="margin:0" id="fTemp">${Object.entries(TEMP).map(([k,v])=>`<span class="chip ${k==c.temp?'on':''}" data-v="${k}" onclick="one(this)">${v}</span>`).join('')}</div></div>
     <div><div class="lbl">단계</div><div class="filters" style="margin:0" id="fSt"><span class="chip on" data-v="${c.stage}" onclick="one(this)">그대로 (${stg(c.stage)[1]})</span>${si<6?`<span class="chip" data-v="${STAGES[si+1][0]}" onclick="one(this)">→ ${STAGES[si+1][1]}</span>`:''}${c.stage!='hold'?`<span class="chip" data-v="hold" onclick="one(this)">보류·이탈</span>`:''}</div></div></div>
-   <div class="lbl">➡️ 다음 할 일 <span class="must">*필수</span> <span style="font-weight:500">(보류·관리 중이면 '없음' 가능)</span></div>
+   <div class="lbl">➡️ 다음 할 일 <span class="must">*필수</span> <span style="font-weight:500">(보류·관리 중이면 비워도 돼요 — 출고 고객은 비우면 기존 할 일이 그대로 남아요)</span></div>
    <input class="in" id="nxT" placeholder="예: 무보증 가능 금융사 3곳 정리해서 보내기" value="">
    <div class="filters" style="margin:8px 0 0;align-items:center" id="fDue">${[['오늘',0],['내일',1],['3일 후',3],['1주 후',7]].map(([k,n],i)=>`<span class="chip ${i==1?'on':''}" data-v="${n}" onclick="one(this);$('#nxD').value=''">${k}</span>`).join('')}<input type="date" class="in" id="nxD" style="width:auto;padding:5px 8px" onchange="document.querySelectorAll('#fDue .chip').forEach(x=>x.classList.remove('on'))"></div>
    <div class="filters" style="margin:8px 0 0" id="fHow">${['카톡','전화','DM'].map((k,i)=>`<span class="chip ${i==0?'on':''}" data-v="${k}" onclick="one(this)">${CH[k]} ${k}</span>`).join('')}<span class="chip" data-v="none" onclick="one(this);$('#nxT').value='';">다음 할 일 없음</span></div>
@@ -422,7 +423,10 @@ function openC(id,focusNext){const c=C.find(x=>x.id==id);if(!c)return;cur=c;cons
     ${ctCard(c)}
     <div class="card"><h3>🧾 고객 정보</h3><div class="kv">
      <div class="k">이름</div><input class="in" id="eName" value="${esc(c.name)}">
+     <div class="k">상호</div><input class="in" id="eBiz" value="${esc(c.biz_name||'')}" placeholder="사업자·법인 상호 (없으면 비움)">
      <div class="k">휴대폰</div><input class="in" id="ePhone" value="${esc(c.phone||'')}">
+     <div class="k">지역</div><input class="in" id="eReg" list="dlReg" value="${esc(c.region||'')}">
+     <div class="k">차종</div><input class="in" id="eCar" list="dlCar" value="${esc(c.car||'')}">
      <div class="k">유형</div><select class="in" id="eType">${TYPES.map(t=>`<option ${t==c.cust_type?'selected':''}>${t}</option>`).join('')}</select>
      <div class="k">이용 방식</div><select class="in" id="eWay"><option value="">-</option>${WAYS.map(t=>`<option ${t==c.way?'selected':''}>${t}</option>`).join('')}</select>
      <div class="k">유입경로</div><select class="in" id="eSrc"><option value="">-</option>${SRC.map(t=>`<option ${t==c.source?'selected':''}>${t}</option>`).join('')}</select>
@@ -447,9 +451,12 @@ async function saveLog(){const c=cur;const how=pickVal('#fHow');const t=$('#nxT'
   const reg=$('#fReg').value.trim(),car=$('#fCar').value.trim();
   if(stage!=c.stage)await DB.addLog({customer_id:c.id,kind:'stage',stage,did:`${stg(c.stage)[1]} → ${stg(stage)[1]}`});
   const log=await DB.addLog({customer_id:c.id,kind:'log',channel:ch,stage,said:said||null,did:did||null,memo:memo||null,confirmed:cfm,temp,next_task:t||null,next_due:due,next_how:t?(how=='none'?null:how):null});
-  const nc=await DB.upd(c.id,{region:reg||null,car:car||null,temp,stage,checklist:ck,next_task:t||null,next_due:due,next_how:t?(how=='none'?null:how):null,last_contact_at:new Date().toISOString()});
+  let nx={next_task:t||null,next_due:due,next_how:t?(how=='none'?null:how):null};
+  // 출고·관리 중 고객: 다음 할 일을 비우고 저장하면 기존 할 일(만기 6개월 전 연락)을 지우지 않음. '다음 할 일 없음'을 고른 경우에만 지움
+  if(!t&&how!='none'&&stage=='done'){if(c.stage=='done')nx={};else{const ed=(c.contract||{}).end_date;if(ed){const d=expDue(ed);nx={next_task:'만기 6개월 전 연락 (인수·반납·재계약 안내)',next_due:d<TODAY()?TODAY():d,next_how:'카톡'}}}}
+  const nc=await DB.upd(c.id,{region:reg||null,car:car||null,temp,stage,checklist:ck,...nx,last_contact_at:new Date().toISOString()});
   Object.assign(c,nc);if(!DEMO){L.unshift(log)}try{localStorage.removeItem(draftKey(c.id))}catch(e){}
-  if(!DEMO)await reload();toast(t?`저장됐어요 — ${dueTxt(due)} 할 일로 올라가요`:'저장됐어요');openC(c.id);R[view]();counts()}
+  if(!DEMO)await reload();toast(t?`저장됐어요 — ${dueTxt(due)} 할 일로 올라가요`:(c.next_task?'저장됐어요 — 기존 할 일은 그대로 있어요':'저장됐어요'));openC(c.id);R[view]();counts()}
  catch(e){console.error(e);toast('저장 실패: '+(e.message||e));$('#saveBtn').disabled=false}}
 async function setSt(id,s,reopen){const c=C.find(x=>x.id==id);if(!c||c.stage==s)return;const f=stg(c.stage)[1];
  try{await DB.addLog({customer_id:id,kind:'stage',stage:s,did:`${f} → ${stg(s)[1]}`});const nc=await DB.upd(id,{stage:s});Object.assign(c,nc);if(!DEMO)await reload();
@@ -457,7 +464,7 @@ async function setSt(id,s,reopen){const c=C.find(x=>x.id==id);if(!c||c.stage==s)
 async function toggleCk(id,k){const c=C.find(x=>x.id==id);const ck={...(c.checklist||{})};if(ck[k])delete ck[k];else ck[k]=TODAY();
  try{const nc=await DB.upd(id,{checklist:ck});Object.assign(c,nc);openC(id);R[view]()}catch(e){toast('저장 실패')}}
 async function saveInfo(id){const c=C.find(x=>x.id==id);const name=$('#eName').value.trim();if(!name)return toast('이름을 넣어 주세요');
- try{const nc=await DB.upd(id,{name,phone:normPhone($('#ePhone').value),cust_type:$('#eType').value,way:$('#eWay').value||null,source:$('#eSrc').value||null,memo:$('#eMemo').value.trim()||null});Object.assign(c,nc);toast('정보 저장됐어요');openC(id);R[view]()}catch(e){toast('저장 실패: '+(e.message||e))}}
+ try{const nc=await DB.upd(id,{name,biz_name:$('#eBiz').value.trim()||null,region:$('#eReg').value.trim()||null,car:$('#eCar').value.trim()||null,phone:normPhone($('#ePhone').value),cust_type:$('#eType').value,way:$('#eWay').value||null,source:$('#eSrc').value||null,memo:$('#eMemo').value.trim()||null});Object.assign(c,nc);toast('정보 저장됐어요');openC(id);R[view]()}catch(e){toast('저장 실패: '+(e.message||e))}}
 async function delC(id){const c=C.find(x=>x.id==id);if(!confirm(`${c.name} 고객과 상담일지를 모두 삭제할까요? 되돌릴 수 없어요.`))return;
  try{await DB.del(id);if(!DEMO)await reload();else{L=L.filter(l=>l.customer_id!=id)}closeC();toast('삭제됐어요');R[view]();counts()}catch(e){toast('삭제 실패: '+(e.message||e))}}
 function closeC(){$('#drawer').classList.remove('on');$('#ov').classList.remove('on')}
@@ -501,6 +508,7 @@ async function saveCt(id){const c=C.find(x=>x.id==id);const ct=readCt('ec_',c.co
 function oldC(){$('#drawer').innerHTML=`<div class="dh"><div class="top"><h2>🚗 기존 고객 등록</h2><span class="x" onclick="closeC()">✕</span></div><div style="color:var(--sub);margin-top:4px;font-size:13px">이미 출고했거나 관리 중인 고객 — '출고·관리 중'으로 바로 들어가요. 만기일을 넣으면 만기 6개월 전 연락이 자동으로 잡혀요</div></div>
  <div class="db"><div class="card" style="border:2px solid var(--green)">
  <div class="two2"><div><div class="lbl" style="margin-top:0">이름 <span class="must">*</span></div><input class="in" id="oName" placeholder="예: 홍길동 / (주)OO상사"></div><div><div class="lbl" style="margin-top:0">휴대폰</div><input class="in" id="oPhone" inputmode="tel" placeholder="010-0000-0000"></div></div>
+ <div><div class="lbl">상호 <span style="font-weight:500">(개인사업자·법인)</span></div><input class="in" id="oBiz" placeholder="예: OO상사 (없으면 비움)"></div>
  <div class="two2"><div><div class="lbl">📍 지역</div><input class="in" id="oReg" list="dlReg" placeholder="예: 경기 수원"></div><div><div class="lbl">🚗 차종 (직접 입력)</div><input class="in" id="oCar" list="dlCar" placeholder="예: 카니발 하이리무진 9인승 · 흰색"></div></div>
  <div class="two2"><div><div class="lbl">고객 유형</div><div class="filters" style="margin:0" id="oType">${TYPES.map((t,i)=>`<span class="chip ${i==0?'on':''}" data-v="${t}" onclick="one(this)">${t}</span>`).join('')}</div></div><div><div class="lbl">이용 방식</div><div class="filters" style="margin:0" id="oWay">${WAYS.slice(0,4).map((t,i)=>`<span class="chip ${i==0?'on':''}" data-v="${t}" onclick="one(this);ctWay('oc_','${t}')">${t}</span>`).join('')}</div></div></div>
  <div class="lbl">📄 계약 정보 <span style="font-weight:500">(아는 것만 — 출고일과 계약기간을 넣으면 만기일이 자동 계산돼요)</span></div>${ctInputs({},'oc_','장기렌트')}
@@ -513,7 +521,7 @@ async function createOld(){const name=$('#oName').value.trim();if(!name)return t
  const ct=readCt('oc_');const stage='done';let nx=null,due=null;
  if(ct.end_date){nx='만기 6개월 전 연락 ('+(ct.end_opt?ct.end_opt+' 예정 확인':'인수·반납·재계약 안내')+')';due=expDue(ct.end_date);if(due<TODAY())due=TODAY()}
  $('#oBtn').disabled=true;
- try{const c=await DB.addCustomer({name,phone,region:$('#oReg').value.trim()||null,car:$('#oCar').value.trim()||null,cust_type:pickVal('#oType'),way:pickVal('#oWay'),source:$('#oSrc').value,stage,temp:'warm',contract:ct,checklist:DONE_CK(),memo:$('#oMemo').value.trim()||null,next_task:nx||null,next_due:nx?due:null,next_how:nx?'카톡':null});
+ try{const c=await DB.addCustomer({name,biz_name:$('#oBiz').value.trim()||null,phone,region:$('#oReg').value.trim()||null,car:$('#oCar').value.trim()||null,cust_type:pickVal('#oType'),way:pickVal('#oWay'),source:$('#oSrc').value,stage,temp:'warm',contract:ct,checklist:DONE_CK(),memo:$('#oMemo').value.trim()||null,next_task:nx||null,next_due:nx?due:null,next_how:nx?'카톡':null});
   await DB.addLog({customer_id:c.id,kind:'auto',stage,did:'기존 고객으로 등록'+(ct.finance?' · '+ct.finance:'')+(ct.end_date?' · 만기 '+ct.end_date:'')});
   await reload();counts();toast(nx?`등록됐어요 — ${dueTxt(due)} 할 일: ${nx}`:'등록됐어요');openC(c.id);R[view]()}catch(e){console.error(e);toast('등록 실패: '+(e.message||e));$('#oBtn').disabled=false}}
 
