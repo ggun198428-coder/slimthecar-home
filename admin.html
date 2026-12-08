@@ -323,30 +323,66 @@ R.import=()=>{$('#main').innerHTML=`<div class="hd"><h1>엑셀로 고객 한 번
  <div class="grid two"><div><div class="drop-zone" id="dz">📄<br><b>엑셀(xlsx)·CSV 파일을 끌어 놓거나 눌러서 고르세요</b><br><span style="font-size:12.5px">첫 줄은 칸 이름</span><input type="file" id="fx" accept=".xlsx,.xls,.csv" hidden></div>
  <div style="margin-top:10px"><button class="btn" onclick="tplDown()">⬇ 양식 받기</button></div><div id="pv"></div></div>
  <div class="card"><h3>양식 칸</h3><div style="font-size:13px;line-height:1.9">이름* · 휴대폰 · 고객유형(개인/개인사업자/법인) · 지역 · 차종 · 차량번호 · 이용방식 · 금융사 · 계약일 · 출고일 · 계약기간(개월) · 만기일 · 약정거리(km) · 보증금 · 선납금 · 월납입금 · 만기시(인수/반납) · 단계 · 유입경로 · 메모</div>
- <div class="note">• 단계를 비우면 '신규 문의'. 이미 출고한 고객은 '출고·관리 중' 또는 '관리'라고 쓰면 돼요.<br>• 같은 휴대폰 번호가 이미 있으면 새로 만들지 않고 '이미 있음'으로 건너뛰어요.<br>• 메모는 상담일지 첫 기록으로 남아요.<br>• 계약 칸(금융사·만기일 등)이 있고 단계를 비우면 '출고·관리 중'으로 들어가요.<br>• 만기일이 비어 있으면 출고일 + 계약기간으로 계산해요. 날짜는 2027-05-31 / 2027.05.31 / 20270531 / 엑셀 날짜 모두 돼요.<br>• 만기일이 있으면 '만기 6개월 전 연락'이 다음 할 일로 자동으로 잡혀요.</div></div></div>`;
+ <div class="note">• 단계를 비우면 '신규 문의'. 이미 출고한 고객은 '출고·관리 중' 또는 '관리'라고 쓰면 돼요.<br>• 같은 휴대폰 번호가 CRM에 있으면 '이미 있음', 같은 파일 안에 두 번 나오면 두 번째부터 '파일 안 중복'으로 건너뛰어요. 기존 고객 정보는 바꾸지 않아요.<br>• 번호가 없는 줄은 같은 이름이 있을 때만 '확인 필요'로 멈춰요.<br>• 메모는 상담일지 첫 기록으로 남아요.<br>• 계약 칸(금융사·만기일 등)이 있고 단계를 비우면 '출고·관리 중'으로 들어가요.<br>• 만기일이 비어 있으면 출고일 + 계약기간으로 계산해요. 날짜는 2027-05-31 / 2027.05.31 / 20270531 / 엑셀 날짜 모두 돼요.<br>• 만기일이 있으면 '만기 6개월 전 연락'이 다음 할 일로 자동으로 잡혀요.</div></div></div>`;
  const dz=$('#dz'),fx=$('#fx');dz.onclick=()=>fx.click();fx.onchange=()=>fx.files[0]&&readFile(fx.files[0]);
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');e.dataTransfer.files[0]&&readFile(e.dataTransfer.files[0])}};
 function tplDown(){const csv='﻿'+COLS.join(',')+'\n홍길동,010-1234-5678,개인,경기 수원,기아 카니발 하이리무진,123가4567,장기렌트,A캐피탈,2025-03-02,2025-03-20,48,2029-03-19,20000,15000000,0,850000,반납,출고·관리 중,소개,와이프 명의\n';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='슬림더카_고객등록_양식.csv';a.click()}
 function stageOf(v){v=String(v||'').trim();if(!v)return'new';const s=STAGES.find(s=>s[1]==v||s[0]==v||s[1].includes(v)||v.includes(s[1].slice(0,2)));if(/관리|출고 ?완료/.test(v))return'done';return s?s[0]:'new'}
+// 번호 비교용 열쇠: 하이픈·공백·앞자리 0 빠짐·+82 표기를 모두 같은 번호로 봄
+const digits=p=>{let d=String(normPhone(p)||'').replace(/\D/g,'');if(d.startsWith('82')&&d.length>=11)d='0'+d.slice(2).replace(/^0/,'');return d};
+const nameKey=n=>String(n||'').replace(/\s/g,'');
+// 중복 판정: 기존 CRM 번호 → '이미 있음', 같은 파일 앞줄과 같은 번호 → '파일 안 중복',
+// 번호가 없고 같은 이름이 CRM이나 파일 앞줄에 있으면 → '확인 필요'. 셋 다 기본은 등록 안 함(체크하면 등록).
+function judge(list,custs){const have=new Map();custs.forEach(c=>{const d=digits(c.phone);if(d&&!have.has(d))have.set(d,c.name)});
+ const haveName=new Set(custs.map(c=>nameKey(c.name)));const seenP=new Map(),seenN=new Map();
+ list.forEach(o=>{o._force=false;o._why='';
+  if(!o.name){o._st='이름 없음';return}
+  const d=digits(o.phone),nk=nameKey(o.name);
+  if(d&&have.has(d)){o._st='이미 있음';o._why=`CRM의 ${have.get(d)} 고객과 같은 번호`}
+  else if(d&&seenP.has(d)){o._st='파일 안 중복';o._why=`${seenP.get(d)}행과 같은 번호`}
+  else if(!d&&(haveName.has(nk)||seenN.has(nk))){o._st='확인 필요';o._why=haveName.has(nk)?'번호 없음 · CRM에 같은 이름 있음':`번호 없음 · ${seenN.get(nk)}행과 같은 이름`}
+  else{o._st='새로 등록';o._why=d?'':'번호 없음 (중복 확인 불가)'}
+  if(d&&!seenP.has(d))seenP.set(d,o._row);if(!seenN.has(nk))seenN.set(nk,o._row)});return list}
+const DUP=['이미 있음','파일 안 중복','확인 필요'];
+const willAdd=o=>o._st=='새로 등록'||(DUP.includes(o._st)&&o._force);
 async function readFile(f){if(!window.XLSX){toast('엑셀 읽기 도구를 불러오는 중이에요. 잠시 후 다시 해 주세요');return}
  const buf=await f.arrayBuffer();const wb=XLSX.read(buf,{type:'array',raw:true});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});
- const have=new Set(C.map(c=>(c.phone||'').replace(/\D/g,'')).filter(Boolean));
- PREV=rows.map(r=>{const g=k=>String(r[k]??'').trim();const eo=g('만기시').replace(/\s/g,'');const ct={plate:g('차량번호'),finance:g('금융사'),deposit:g('보증금').replace(/[^\d]/g,''),prepay:g('선납금').replace(/[^\d]/g,''),end_opt:/인수/.test(eo)?'인수':/반납/.test(eo)?'반납':'',contract_date:parseDate(g('계약일')),delivery_date:parseDate(g('출고일')),term:g('계약기간').replace(/[^\d]/g,''),end_date:parseDate(g('만기일')),km:g('약정거리').replace(/[^\d]/g,''),monthly:g('월납입금').replace(/[^\d]/g,'')};
+ PREV=rows.map((r,i)=>{const g=k=>String(r[k]??'').trim();const eo=g('만기시').replace(/\s/g,'');const ct={plate:g('차량번호'),finance:g('금융사'),product:g('상품(예전 기록)'),deposit:g('보증금').replace(/[^\d]/g,''),prepay:g('선납금').replace(/[^\d]/g,''),end_opt:/인수/.test(eo)?'인수':/반납/.test(eo)?'반납':'',contract_date:parseDate(g('계약일')),delivery_date:parseDate(g('출고일')),term:g('계약기간').replace(/[^\d]/g,''),end_date:parseDate(g('만기일')),km:g('약정거리').replace(/[^\d]/g,''),monthly:g('월납입금').replace(/[^\d]/g,'')};
   if(!ct.end_date&&ct.delivery_date&&ct.term)ct.end_date=addMonths(ct.delivery_date,+ct.term);Object.keys(ct).forEach(k=>{if(!ct[k]||(['deposit','prepay'].includes(k)&&+ct[k]==0))delete ct[k]});
   const hasCt=Object.keys(ct).length>0;
-  const o={name:g('이름'),phone:normPhone(g('휴대폰')||g('휴대폰번호')||g('전화번호')),cust_type:TYPES.includes(g('고객유형'))?g('고객유형'):'개인',region:g('지역')||null,car:g('차종')||null,way:g('이용방식')||null,stage:g('단계')?stageOf(g('단계')):(hasCt?'done':'new'),source:g('유입경로')||'기존 고객',contract:ct,_memo:g('메모')};
-  o._st=!o.name?'이름 없음':(o.phone&&have.has(o.phone.replace(/\D/g,''))?'이미 있음':'새로 등록');return o});
- const n=PREV.filter(o=>o._st=='새로 등록').length;
- $('#pv').innerHTML=`<div class="card" style="margin-top:12px"><h3>미리보기 <span class="r">새로 등록 ${n} · 건너뜀 ${PREV.length-n}</span></h3><div style="overflow:auto;max-height:360px"><table class="pv"><tr><th>상태</th><th>이름</th><th>휴대폰</th><th>유형</th><th>지역</th><th>차종</th><th>금융사</th><th>만기일</th><th>단계</th></tr>${PREV.map(o=>`<tr><td><span class="tag ${o._st=='새로 등록'?'t-teal':'t-gray'}">${o._st}</span></td><td>${esc(o.name)}</td><td>${esc(o.phone||'')}</td><td>${esc(o.cust_type)}</td><td>${esc(o.region||'')}</td><td>${esc(o.car||'')}</td><td>${esc(o.contract.finance||'')}</td><td>${esc(o.contract.end_date||'')}</td><td>${stg(o.stage)[1]}</td></tr>`).join('')}</table></div>
+  return {name:g('이름'),phone:normPhone(g('휴대폰')||g('휴대폰번호')||g('전화번호')),cust_type:TYPES.includes(g('고객유형'))?g('고객유형'):'개인',region:g('지역')||null,car:g('차종')||null,way:g('이용방식')||null,stage:g('단계')?stageOf(g('단계')):(hasCt?'done':'new'),source:g('유입경로')||'기존 고객',contract:ct,_memo:g('메모'),_row:i+2}});
+ judge(PREV,C);renderPV()}
+function forceRow(i,on){PREV[i]._force=on;renderPV()}
+function renderPV(){const n=PREV.filter(willAdd).length;const cnt=k=>PREV.filter(o=>o._st==k).length;
+ const tagC={'새로 등록':'t-teal','이미 있음':'t-gray','파일 안 중복':'t-amb','확인 필요':'t-amb','이름 없음':'t-red'};
+ const sum=['새로 등록','이미 있음','파일 안 중복','확인 필요','이름 없음'].filter(k=>cnt(k)).map(k=>`${k} ${cnt(k)}`).join(' · ');
+ $('#pv').innerHTML=`<div class="card" style="margin-top:12px"><h3>미리보기 <span class="r">${sum}</span></h3>
+ ${PREV.some(o=>DUP.includes(o._st))?`<div class="note" style="margin-bottom:8px">노란색·회색 줄은 중복이 의심돼서 <b>등록하지 않아요.</b> 같은 고객의 다른 차량처럼 꼭 따로 등록해야 하면 그 줄의 '등록' 칸을 체크하세요. 이미 있는 고객의 정보는 바꾸지 않아요.</div>`:''}
+ <div style="overflow:auto;max-height:360px"><table class="pv"><tr><th>행</th><th>상태</th><th>등록</th><th>이름</th><th>휴대폰</th><th>유형</th><th>차종</th><th>금융사</th><th>만기일</th><th>단계</th></tr>${PREV.map((o,i)=>`<tr><td>${o._row}</td><td><span class="tag ${tagC[o._st]}">${o._st}</span>${o._why?`<br><span style="font-size:11.5px;color:var(--sub)">${esc(o._why)}</span>`:''}</td><td>${DUP.includes(o._st)?`<input type="checkbox" ${o._force?'checked':''} onchange="forceRow(${i},this.checked)">`:o._st=='새로 등록'?'✓':''}</td><td>${esc(o.name)}</td><td>${esc(o.phone||'')}</td><td>${esc(o.cust_type)}</td><td>${esc(o.car||'')}</td><td>${esc(o.contract.finance||'')}</td><td>${esc(o.contract.end_date||'')}</td><td>${stg(o.stage)[1]}</td></tr>`).join('')}</table></div>
  <div style="margin-top:12px;text-align:right"><button class="btn pri" id="impBtn" ${n?'':'disabled'} onclick="doImport()">${n}명 등록하기</button></div></div>`}
-async function doImport(){const items=PREV.filter(o=>o._st=='새로 등록');$('#impBtn').disabled=true;$('#impBtn').textContent='등록 중…';
- try{const rows=items.map(({_st,_memo,...o})=>{const closed=o.stage=='done'||o.stage=='hold';const ed=o.contract.end_date;const due=ed?expDue(ed):null;
-   return {...o,checklist:o.stage=='done'?DONE_CK():{},memo:_memo||null,next_task:closed?(ed?'만기 6개월 전 연락 ('+(o.contract.end_opt?o.contract.end_opt+' 예정 확인':'인수·반납·재계약 안내')+')':null):'첫 연락하기',next_due:closed?(ed?(due<TODAY()?TODAY():due):null):TODAY(),next_how:'카톡'}});
-  const made=await DB.addCustomers(rows);
-  for(let i=0;i<made.length;i++){await DB.addLog({customer_id:made[i].id,kind:'auto',stage:made[i].stage,did:'엑셀로 등록'+(items[i]._memo?' · 메모: '+items[i]._memo:'')})}
-  await reload();counts();toast(`${made.length}명 등록됐어요`);PREV=null;go('list')}catch(e){console.error(e);toast('등록 실패: '+(e.message||e));$('#impBtn').disabled=false;$('#impBtn').textContent='다시 시도'}}
-function exportX(){if(!window.XLSX)return toast('잠시 후 다시 눌러 주세요');const ws=XLSX.utils.json_to_sheet(C.map(c=>({이름:c.name,휴대폰:c.phone,고객유형:c.cust_type,지역:c.region,차종:c.car,이용방식:c.way,단계:stg(c.stage)[1],온도:TEMP[c.temp],다음할일:c.next_task,기한:c.next_due,마지막연락:c.last_contact_at?dayOf(c.last_contact_at):'',유입경로:c.source,등록일:dayOf(c.created_at)})));
- const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'고객');XLSX.writeFile(wb,`슬림더카_고객_${TODAY()}.xlsx`)}
+async function doImport(){$('#impBtn').disabled=true;$('#impBtn').textContent='최신 고객 목록 확인 중…';
+ // 등록 직전에 CRM을 다시 불러와 한 번 더 판정 (다른 기기에서 그사이 등록된 고객까지 막기)
+ await reload();const forced=new Set(PREV.filter(o=>o._force).map(o=>o._row));judge(PREV,C);PREV.forEach(o=>{if(forced.has(o._row)&&DUP.includes(o._st))o._force=true});
+ const items=PREV.filter(willAdd);if(!items.length){renderPV();return toast('등록할 고객이 없어요')}
+ $('#impBtn').textContent='등록 중…';
+ const rows=items.map(o=>{const c={};Object.keys(o).forEach(k=>{if(!k.startsWith('_'))c[k]=o[k]});const closed=c.stage=='done'||c.stage=='hold';const ed=c.contract.end_date;const due=ed?expDue(ed):null;
+   return {...c,checklist:c.stage=='done'?DONE_CK():{},memo:o._memo||null,next_task:closed?(ed?'만기 6개월 전 연락 ('+(c.contract.end_opt?c.contract.end_opt+' 예정 확인':'인수·반납·재계약 안내')+')':null):'첫 연락하기',next_due:closed?(ed?(due<TODAY()?TODAY():due):null):TODAY(),next_how:'카톡'}});
+ let made;
+ try{made=await DB.addCustomers(rows)}catch(e){console.error(e);toast('등록 실패 (아무도 등록되지 않았어요): '+(e.message||e));renderPV();return}
+ PREV=null; // 고객 등록이 끝난 뒤에는 '다시 시도'로 같은 파일이 두 번 들어가지 않게 미리보기를 비움
+ let logFail=0;for(const m of made){try{await DB.addLog({customer_id:m.id,kind:'auto',stage:m.stage,did:'엑셀로 등록'+(m.memo?' · 메모: '+m.memo:'')})}catch(e){console.error(e);logFail++}}
+ await reload();counts();toast(`${made.length}명 등록됐어요`+(logFail?` (상담일지 첫 기록 ${logFail}건은 남기지 못했어요)`:''));go('list')}
+function exportX(){if(!window.XLSX)return toast('잠시 후 다시 눌러 주세요');
+ const num=v=>v==null||v===''?'':(/^\d+$/.test(String(v))?+v:v);const hasProd=C.some(c=>(c.contract||{}).product);
+ const rows=C.map(c=>{const ct=c.contract||{};
+  const r={이름:c.name,휴대폰:c.phone||'',고객유형:c.cust_type||'',지역:c.region||'',차종:c.car||'',차량번호:ct.plate||'',이용방식:c.way||'',금융사:ct.finance||'',계약일:ct.contract_date||'',출고일:ct.delivery_date||'',계약기간:num(ct.term),만기일:ct.end_date||'',약정거리:num(ct.km),보증금:num(ct.deposit),선납금:num(ct.prepay),월납입금:num(ct.monthly),만기시:ct.end_opt||'',단계:stg(c.stage)[1],유입경로:c.source||'',메모:c.memo||''};
+  if(hasProd)r['상품(예전 기록)']=ct.product||'';
+  return Object.assign(r,{온도:TEMP[c.temp]||'',다음할일:c.next_task||'',기한:c.next_due||'',마지막연락:c.last_contact_at?dayOf(c.last_contact_at):'',등록일:dayOf(c.created_at)})});
+ const head=[...COLS,...(hasProd?['상품(예전 기록)']:[]),'온도','다음할일','기한','마지막연락','등록일'];
+ const ws=XLSX.utils.json_to_sheet(rows,{header:head});
+ const info=XLSX.utils.aoa_to_sheet([['슬림더카 CRM 고객 내보내기',TODAY()],['고객 수',C.length],[''],['담긴 것','고객 기본정보 · 계약정보(차량번호~만기 시) · 고정 메모 · 다음 할 일'],['담기지 않은 것','상담일지(통화·카톡 기록 전체)와 체크리스트 — 이 파일은 상담일지 백업이 아니에요'],['다시 올리기','첫 번째 시트는 엑셀 등록 양식과 같은 칸 순서라 그대로 다시 올릴 수 있어요 (이미 있는 번호는 건너뜀)']]);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'고객');XLSX.utils.book_append_sheet(wb,info,'안내');XLSX.writeFile(wb,`슬림더카_고객_${TODAY()}.xlsx`);
+ toast(`${C.length}명 내려받았어요 · 상담일지는 포함되지 않아요`)}
 
 // ===== 고객 상세 =====
 let cur=null;
